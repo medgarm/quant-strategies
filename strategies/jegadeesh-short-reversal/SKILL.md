@@ -48,7 +48,21 @@ Gross of cost the signal is real: with a 1-week non-overlapping book, 2.7% CAGR 
 
 Tuned properly - `--hold-days` and `--sector-neutral` grid-searched on 2012-01-01..2022-07-01 only (70% of history), the locked last 30% never opened, per `blackrock-tuner`'s rule - **every combination tried is net-negative on the tuning window** (best: hold=50, raw, Sharpe -0.22, CAGR -1.2%). Since nothing cleared tuning, the locked period was never opened. (An earlier, improper look at hold=40/sector-neutral across the full 2012-2026 sample, before this split was run, showed a misleadingly positive Sharpe of 0.17-0.18 on the post-2019 years alone - exactly the kind of in-sample-flattering number this tune/lock discipline exists to catch. It is not evidence for the strategy.)
 
-**KILLED.** Not cleared for paper, under any tested lookback, holding period, or sector-neutral setting. A different universe (smaller, less liquid names, where the reversal anomaly is reported larger relative to its cost) might survive; that would be a different, untested strategy, not this one.
+**KILLED.** Not cleared for paper, under any tested lookback, holding period, or sector-neutral setting, on SP65.
+
+## Universe variant: smaller, less liquid stocks
+
+The literature says the reversal effect is biggest in small, illiquid names. `_lib/universes.py` now has `SMALLCAP`, 31 hand-picked small/mid-caps (median daily dollar volume ~1/35th of SP65's, checked 2026-12-31). Run it with:
+
+```bash
+python strategies/jegadeesh-short-reversal/strategy.py --universe AAON,ATKR,CALM,CBZ,CROX,DORM,EXLS,FELE,FORR,ROCK,HELE,HNI,HURN,ICFI,JJSF,KAI,MATX,MLI,MSM,NSSC,NWL,POWL,PRGS,SAIA,SITE,SMPL,UFPI,UFPT,WERN,WTS,ARCB --lookback-days 10 --hold-days 5 --cost-bps 10
+```
+
+`--sector-neutral` is a silent no-op here: `SECTOR` only maps the SP65 names, so nothing gets demeaned.
+
+Tuned on 2012-07..2022-07 only (lookback and hold-days, cost fixed, not tuned, at three assumptions): best setting lookback=10d/hold=5d, Sharpe 0.92 at 5bps, 0.37 at 10bps, 0.09 (noise) at 15bps. That one setting, opened on the locked 2022-07..2026-12 data exactly once: **Sharpe 0.44 at 5bps, 0.18 at 10bps, -0.08 at 15bps** (CAGR 6.6%/1.7%/-3.0%, MaxDD -26% to -35%). Directionally consistent with tuning, not a blow-up, and the edge is real in a cost range that is plausible for a ~$20M ADV basket.
+
+**Still not cleared for paper**, for a reason tuning/locking can't fix: this universe is hand-picked small caps that are still trading in 2026. A strategy that buys last week's biggest losers is mechanically flattered by a universe where the true disasters - the ones that fell and never came back - were excluded by construction, because I only picked names with continuous data through today. That is a different, larger problem than overfitting a parameter, and it can't be checked without a real point-in-time small-cap index membership list and real executed-cost data for these specific names, neither of which this desk has. Worth a second look if that data turns up; not worth paper money as it stands.
 
 ## Source
 

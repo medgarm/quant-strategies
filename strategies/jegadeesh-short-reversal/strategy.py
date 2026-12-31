@@ -63,7 +63,7 @@ def main():
     print(f"{px.shape[1]} stocks, {args.lookback_days}-day reversal ({tag}), {args.hold_days}-day overlapping hold, "
           f"skip {args.skip_days}, cost {args.cost_bps:g} bps\n")
     res = {f"Reversal {args.lookback_days}d/hold{args.hold_days}d, long-short": (ret, to)}
-    notes = ["today's mega caps only: the history is survivor-biased",
+    notes = ["today's survivors only: the history is survivor-biased",
              "turnover scales down with --hold-days; cost is still charged on every day's rebalance"]
     try:
         st = data.ken_french("F-F_ST_Reversal_Factor_daily_CSV.zip").iloc[:, 0]
