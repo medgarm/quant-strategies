@@ -17,11 +17,12 @@ Narasimhan Jegadeesh (1990, Journal of Finance, "Evidence of Predictable Behavio
 
 ## The rules
 
-1. Every 5 trading days, rank each stock by its trailing `--lookback-days` return (default 5, i.e. the past week).
+1. Every day, rank each stock by its trailing `--lookback-days` return (default 5, i.e. the past week).
 2. Weight = rank minus the average rank, sign flipped: the biggest losers get the largest long weight, the biggest winners the largest short weight. Scaled to $1 long and $1 short.
-3. `--sector-neutral` demeans each stock's past return against its own sector (the `SECTOR` map in `_lib/universes.py`) before ranking, so the bet is on stock-specific reversal, not "short the sector that went up."
-4. `--skip-days` skips that many most recent days before ranking, the usual fix for bid-ask bounce biasing the signal.
-5. No stop, no pyramiding. The position is fully replaced at every rebalance.
+3. The book actually held is the `--hold-days` trailing average of that daily signal (overlapping sub-portfolios, Jegadeesh/Titman): each day's bet ages for `--hold-days` days before it rolls off fully, so turnover falls roughly in proportion to the holding period instead of the whole book reshuffling at every rebalance.
+4. `--sector-neutral` demeans each stock's past return against its own sector (the `SECTOR` map in `_lib/universes.py`) before ranking, so the bet is on stock-specific reversal, not "short the sector that went up."
+5. `--skip-days` skips that many most recent days before ranking, the usual fix for bid-ask bounce biasing the signal.
+6. No stop, no pyramiding.
 
 ## Data
 
@@ -32,18 +33,22 @@ yfinance adjusted close for the 65-stock `SP65` list in `_lib/universes.py` (tod
 ```bash
 pip install -r strategies/requirements.txt
 python strategies/jegadeesh-short-reversal/strategy.py
-python strategies/jegadeesh-short-reversal/strategy.py --sector-neutral --lookback-days 10
+python strategies/jegadeesh-short-reversal/strategy.py --sector-neutral --hold-days 40
 ```
 
 ## Read the output
 
 CAGR/Vol/Sharpe/MaxDD/turnover table, a note with the correlation to Ken French's own ST_Rev factor (checks the signal is the same one the literature studied), then the current long/short book.
 
-## Verdict (tested 2026-12-31, cost 5 bps, SP65, 2012-2026)
+## Verdict (tested 2026-12-31, SP65, 5 bps cost)
 
-Gross of cost the signal is real: 2.7% CAGR / 0.25 Sharpe raw, 3.9% CAGR / 0.43 Sharpe sector-neutral, correlation 0.45-0.52 with Ken French's ST_Rev factor. Turnover is 65-134x of capital a year because the whole $1/$1 book turns over weekly. At a realistic 5 bps one-way cost this flips to **-2.8% to -4.0% CAGR, Sharpe -0.19 to -0.33**, in the full 2012-2026 sample and in every sub-period checked (2019-2026, 2023-2026) and every lookback tried (5, 10, 20 days). The edge is real; on this universe, at this turnover, transaction costs eat all of it and then some.
+Gross of cost the signal is real: with a 1-week non-overlapping book, 2.7% CAGR / 0.25 Sharpe raw, 3.9% CAGR / 0.43 Sharpe sector-neutral, correlation 0.45-0.52 with Ken French's own ST_Rev factor. But the whole $1/$1 book turning over weekly costs 65-134x of capital a year, and at a realistic 5 bps one-way cost that flips to -2.8% to -4.0% CAGR, Sharpe -0.19 to -0.33.
 
-**KILLED.** Not cleared for paper. A lower-turnover implementation (longer holding period, smaller universe of less liquid names where the anomaly is reported larger, or netting trades against another weekly-rebalanced strategy) might survive, but that is a different, untested strategy, not this one.
+`--hold-days` rebuilds the book as Jegadeesh/Titman overlapping sub-portfolios (`overlap_weights`) so turnover falls roughly in proportion to the holding period instead of the whole book reshuffling every week. That is a genuine lower-turnover version of the same signal, not a cost-model trick. It does not save the strategy: turnover falls, but the gross edge decays just as fast (by `--hold-days 60-80` it is back to ~0 gross, because the signal this strategy trades is specifically a *short*-horizon one and stretching the holding period averages it away).
+
+Tuned properly - `--hold-days` and `--sector-neutral` grid-searched on 2012-01-01..2022-07-01 only (70% of history), the locked last 30% never opened, per `blackrock-tuner`'s rule - **every combination tried is net-negative on the tuning window** (best: hold=50, raw, Sharpe -0.22, CAGR -1.2%). Since nothing cleared tuning, the locked period was never opened. (An earlier, improper look at hold=40/sector-neutral across the full 2012-2026 sample, before this split was run, showed a misleadingly positive Sharpe of 0.17-0.18 on the post-2019 years alone - exactly the kind of in-sample-flattering number this tune/lock discipline exists to catch. It is not evidence for the strategy.)
+
+**KILLED.** Not cleared for paper, under any tested lookback, holding period, or sector-neutral setting. A different universe (smaller, less liquid names, where the reversal anomaly is reported larger relative to its cost) might survive; that would be a different, untested strategy, not this one.
 
 ## Source
 
